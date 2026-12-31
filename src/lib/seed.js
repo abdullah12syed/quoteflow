@@ -1,0 +1,167 @@
+import { DEFAULT_BUSINESS, DEFAULT_SETTINGS } from '../types/constants.js';
+import { addDaysISO, todayISO } from './format.js';
+
+export function createSeedData() {
+  const today = todayISO();
+
+  const clients = [
+    {
+      id: 'cli_lumina',
+      name: 'Elena Rostova',
+      company: 'Lumina Labs Inc.',
+      email: 'finance@luminalabs.io',
+      phone: '+1 (650) 555-0148',
+      address: '2100 University Ave, Suite 300\nPalo Alto, CA 94303',
+    },
+    {
+      id: 'cli_harbor',
+      name: 'Marcus Chen',
+      company: 'Harbor Commerce',
+      email: 'marcus@harborcommerce.com',
+      phone: '+1 (212) 555-0183',
+      address: '88 Crosby St, Floor 4\nNew York, NY 10012',
+    },
+    {
+      id: 'cli_velvet',
+      name: 'Soraia Patel',
+      company: 'Velvet Roast Co.',
+      email: 'soraia@velvetroast.co',
+      phone: '+1 (512) 555-0129',
+      address: '1408 S Congress Ave\nAustin, TX 78704',
+    },
+  ];
+
+  const documents = [
+    {
+      id: 'doc_seed_paid',
+      type: 'invoice',
+      docNumber: 'INV-2026-014',
+      title: 'Brand Identity & Design System',
+      status: 'paid',
+      currency: 'USD',
+      issueDate: addDaysISO(today, -24),
+      dueDate: addDaysISO(today, -10),
+      template: 'minimalist',
+      accentColor: '#18181b',
+      business: { ...DEFAULT_BUSINESS },
+      clientId: 'cli_lumina',
+      client: { ...clients[0] },
+      items: [
+        {
+          id: 'item_1a',
+          description: 'Discovery Workshop & Brand Strategy',
+          detail: 'Stakeholder interviews, positioning framework, and visual audit',
+          quantity: 1,
+          unitPrice: 2200,
+        },
+        {
+          id: 'item_1b',
+          description: 'Visual Identity System',
+          detail: 'Primary/secondary marks, typography scale, color palette, and guidelines',
+          quantity: 1,
+          unitPrice: 4500,
+        },
+        {
+          id: 'item_1c',
+          description: 'Figma Component Library (Web App)',
+          detail: '60+ responsive UI tokens, buttons, inputs, modals, and data tables',
+          quantity: 1,
+          unitPrice: 3100,
+        },
+      ],
+      taxPercent: 8,
+      discountPercent: 5,
+      notes: 'Paid in full via ACH wire transfer on receipt. Thank you for partnering with Northstar Studio!',
+      isSample: true,
+      createdAt: new Date(Date.now() - 24 * 86400000).toISOString(),
+      updatedAt: new Date(Date.now() - 9 * 86400000).toISOString(),
+    },
+    {
+      id: 'doc_seed_sent',
+      type: 'quote',
+      docNumber: 'QTE-2026-021',
+      title: 'Headless Storefront Redesign',
+      status: 'sent',
+      currency: 'USD',
+      issueDate: addDaysISO(today, -3),
+      dueDate: addDaysISO(today, 18),
+      template: 'minimalist',
+      accentColor: '#18181b',
+      business: { ...DEFAULT_BUSINESS },
+      clientId: 'cli_harbor',
+      client: { ...clients[1] },
+      items: [
+        {
+          id: 'item_2a',
+          description: 'UX Architecture & Checkout Wireframes',
+          detail: 'Mobile-first flows for PDP, cart drawer, and express checkout',
+          quantity: 1,
+          unitPrice: 2800,
+        },
+        {
+          id: 'item_2b',
+          description: 'Custom React / Next.js Storefront Build',
+          detail: '12 responsive templates, CMS integration, and Core Web Vitals optimization',
+          quantity: 4,
+          unitPrice: 1650,
+        },
+        {
+          id: 'item_2c',
+          description: 'QA Testing, Analytics & Launch Support',
+          detail: 'Cross-browser verification, GA4 events, and 14-day post-launch warranty',
+          quantity: 1,
+          unitPrice: 1200,
+        },
+      ],
+      taxPercent: 0,
+      discountPercent: 10,
+      notes: '50% deposit due upon quote approval to lock in the production sprint. Remaining 50% due prior to launch.',
+      isSample: true,
+      createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
+      updatedAt: new Date(Date.now() - 2 * 86400000).toISOString(),
+    },
+    {
+      id: 'doc_seed_draft',
+      type: 'estimate',
+      docNumber: 'EST-2026-009',
+      title: 'Subscription Mobile App MVP',
+      status: 'draft',
+      currency: 'USD',
+      issueDate: today,
+      dueDate: addDaysISO(today, 30),
+      template: 'minimalist',
+      accentColor: '#18181b',
+      business: { ...DEFAULT_BUSINESS },
+      clientId: 'cli_velvet',
+      client: { ...clients[2] },
+      items: [
+        {
+          id: 'item_3a',
+          description: 'Interactive Product Prototype',
+          detail: 'End-to-end iOS & Android onboarding, roast quiz, and reorder screens',
+          quantity: 1,
+          unitPrice: 1950,
+        },
+        {
+          id: 'item_3b',
+          description: 'Engineering Sprint Estimation (Weeks 1–3)',
+          detail: 'Subscription billing, push notifications, and order tracking API hooks',
+          quantity: 3,
+          unitPrice: 1800,
+        },
+      ],
+      taxPercent: 8.25,
+      discountPercent: 0,
+      notes: 'Preliminary range estimate valid for 30 days. Final fixed-fee proposal will follow technical kickoff.',
+      isSample: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+
+  return {
+    settings: { ...DEFAULT_SETTINGS, business: { ...DEFAULT_BUSINESS } },
+    clients,
+    documents,
+  };
+}
