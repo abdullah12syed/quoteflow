@@ -1,21 +1,29 @@
 /**
  * QuoteFlow Billing & License Key Verification
  * ---------------------------------------------------------------------------
- * Reads VITE_CHECKOUT_URL for checkout redirection and exposes
- * `verifyLicenseKey()` ready to connect to Gumroad, Paddle, Polar, or a
- * Supabase Edge Function via VITE_LICENSE_VERIFY_URL.
+ * Reads VITE_CHECKOUT_URL for checkout redirection and verifies license keys
+ * strictly through the server endpoint (defaults to `/api/verify-license`).
  */
 
 export const CHECKOUT_URL = (import.meta.env.VITE_CHECKOUT_URL || '').trim();
-const LICENSE_VERIFY_URL = (import.meta.env.VITE_LICENSE_VERIFY_URL || '').trim();
+const LICENSE_VERIFY_URL = (
+  import.meta.env.VITE_LICENSE_VERIFY_URL || '/api/verify-license'
+).trim();
 
 export function isCheckoutConfigured() {
-  return Boolean(CHECKOUT_URL) && CHECKOUT_URL.startsWith('http') && !CHECKOUT_URL.includes('your-checkout-link');
+  return (
+    Boolean(CHECKOUT_URL) &&
+    CHECKOUT_URL.startsWith('http') &&
+    !CHECKOUT_URL.includes('your-checkout-link')
+  );
 }
 
 export function openCheckout(plan = 'lifetime') {
   if (!isCheckoutConfigured()) {
-    return { ok: false, error: 'Checkout URL is not configured yet. Set VITE_CHECKOUT_URL in your .env file.' };
+    return {
+      ok: false,
+      error: 'Checkout URL is not configured yet. Set VITE_CHECKOUT_URL in your .env file.',
+    };
   }
   const url = CHECKOUT_URL.includes('?')
     ? `${CHECKOUT_URL}&plan=${encodeURIComponent(plan)}`
@@ -32,74 +40,54 @@ export function maskLicenseKey(key = '') {
 }
 
 /**
- * Validates a QuoteFlow Pro license key.
- * - If `VITE_LICENSE_VERIFY_URL` is configured, POSTs `{ licenseKey, email }`
- *   to your server/Edge Function expecting `{ valid: boolean, planType?: 'monthly' | 'lifetime', message?: string }`.
- * - Otherwise, validates against the standard QuoteFlow / Gumroad license key format
- *   so local & pre-webhook testing works cleanly until your billing API is hooked up.
+ * Verifies a QuoteFlow Pro license key via the serverless verification API
+ * (`VITE_LICENSE_VERIFY_URL` or `/api/verify-license`).
+ * Only server-verified keys can unlock Pro.
  */
 export async function verifyLicenseKey(rawKey, { email = '' } = {}) {
-  const key = String(rawKey || '').trim().toUpperCase();
+  const key = String(rawKey || '').trim();
 
   if (!key) {
     return { valid: false, message: 'Please enter a license key.' };
   }
 
-  // Live server-side verification hook (Gumroad / Paddle / Polar / Supabase Edge Function)
-  if (LICENSE_VERIFY_URL && LICENSE_VERIFY_URL.startsWith('http')) {
-    try {
-      const response = await fetch(LICENSE_VERIFY_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ licenseKey: key, email }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data?.valid) {
-        return {
-          valid: false,
-          message: data?.message || 'License key could not be verified. Please double-check and try again.',
-        };
-      }
-      return {
-        valid: true,
-        licenseKey: key,
-        planType: data.planType || 'lifetime',
-        message: data.message || 'Pro license verified! All features are now unlocked.',
-      };
-    } catch {
+  try {
+    const response = await fetch(LICENSE_VERIFY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ licenseKey: key, email }),
+    });
+
+    const data = await response.json().catch(() => null);
+
+    if (!data || typeof data !== 'object') {
       return {
         valid: false,
-        message: 'Could not reach the license verification server. Please try again shortly.',
+        message: 'License verification service returned an unexpected response. Please try again.',
       };
     }
-  }
 
-  // Fallback format check when no verification endpoint is wired yet:
-  // Supports QuoteFlow format (QF-PRO-XXXX-XXXX / QF-LIFE-XXXX-XXXX) or Gumroad UUID-style keys (XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX).
-  const qfPattern = /^QF-(PRO|LIFE)-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
-  const gumroadPattern = /^[A-Z0-9]{8}-[A-Z0-9]{8}-[A-Z0-9]{8}-[A-Z0-9]{8}$/;
+    if (!response.ok || data.valid !== true) {
+      return {
+        valid: false,
+        message:
+          data.error ||
+          data.message ||
+          'Invalid or refunded license key.',
+      };
+    }
 
-  if (qfPattern.test(key)) {
-    const planType = key.startsWith('QF-LIFE-') ? 'lifetime' : 'monthly';
     return {
       valid: true,
       licenseKey: key,
-      planType,
-      message: 'QuoteFlow Pro license accepted! Connect VITE_LICENSE_VERIFY_URL to enable live provider validation.',
+      planType: data.planType || 'lifetime',
+      email: data.email || email,
+      message: data.message || 'Pro license verified! All features are now unlocked.',
     };
-  }
-
-  if (gumroadPattern.test(key)) {
+  } catch {
     return {
-      valid: true,
-      licenseKey: key,
-      planType: 'lifetime',
-      message: 'License key accepted! Connect VITE_LICENSE_VERIFY_URL to verify live with Gumroad/Polar/Paddle.',
+      valid: false,
+      message: 'Could not reach the license verification server. Please try again shortly.',
     };
   }
-
-  return {
-    valid: false,
-    message: 'Invalid key format. Use QF-PRO-XXXX-XXXX, QF-LIFE-XXXX-XXXX, or your 4-group Gumroad license key.',
-  };
 }
